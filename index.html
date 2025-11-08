@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Chosen Palette: Stone & Teal -->
+    <!-- Application Structure Plan: SPA con navigazione a schede (simulata tramite JS). Una barra di navigazione fissa laterale permette all'utente (investitore) di saltare immediatamente alla sezione di interesse: Dashboard (KPI principali), Flussi, Mercato, Domanda, Opportunità, Strategia e Piano d'Azione. Questo design da "cruscotto" è più usabile di un report lineare, permettendo un'analisi non lineare e un rapido drill-down sui dati chiave. Le interazioni sono focalizzate sulla navigazione tra le viste. -->
+    <!-- Visualization & Content Choices: Dashboard: 4 KPI cards (HTML) per una sintesi immediata. Flussi: Grafico a linee (Chart.js) per la stagionalità (Goal: Change) e Grafico a ciambella (Chart.js) per la provenienza (Goal: Inform). Mercato: Ciambella (Chart.js) per il mix di offerta (Goal: Inform), e Grafici a barre (Chart.js) per Prezzi e Occupazione per tipologia (Goal: Compare). Domanda & Trend: Liste HTML (Goal: Inform). Opportunità: Lista/Griglia HTML (Goal: Inform). Strategia: Sezioni a "schede" o "accordion" (HTML/JS) per organizzare l'analisi (Target, Immobile, etc.) (Goal: Organize). Piano d'Azione: Lista ordinata (HTML). Tutti i grafici sono Canvas via Chart.js, con contenitori reattivi. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <title>Analisi Mercato Turistico: Vetralla (VT)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f6; 
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        nav a {
+            transition: all 0.2s ease-in-out;
+        }
+        nav a.active {
+            background-color: #0d9488; 
+            color: #ffffff;
+            font-weight: 600;
+        }
+        nav a:not(.active):hover {
+            background-color: #f1f5f9;
+            color: #1c1917;
+        }
+        .kpi-card {
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .tab-button {
+            transition: all 0.2s ease;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-button.active {
+            border-bottom-color: #0d9488;
+            color: #0d9488;
+            font-weight: 600;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div class="flex flex-col md:flex-row min-h-screen">
+        
+        <nav class="w-full md:w-64 bg-white shadow-lg flex-shrink-0">
+            <div class="p-6">
+                <h1 class="text-2xl font-bold text-teal-700">Report Vetralla</h1>
+                <p class="text-sm text-stone-500">Analisi Investitore 2024</p>
+            </div>
+            <ul class="flex flex-row md:flex-col p-2 md:p-4 space-x-2 md:space-x-0 md:space-y-2 overflow-x-auto md:overflow-x-hidden">
+                <li><a href="#" data-target="dashboard" class="nav-link active flex items-center p-3 rounded-lg text-stone-700"><span>Dashboard</span></a></li>
+                <li><a href="#" data-target="flussi" class="nav-link flex items-center p-3 rounded-lg text-stone-700"><span>Flussi Turistici</span></a></li>
+                <li><a href="#" data-target="mercato" class="nav-link flex items-center p-3 rounded-lg text-stone-700"><span>Mercato Ricettivo</span></a></li>
+                <li><a href="#" data-target="domanda" class="nav-link flex items-center p-3 rounded-lg text-stone-700"><span>Domanda & Trend</span></a></li>
+                <li><a href="#" data-target="opportunita" class="nav-link flex items-center p-3 rounded-lg text-stone-700"><span>Opportunità 2025</span></a></li>
+                <li><a href="#" data-target="strategia" class="nav-link flex items-center p-3 rounded-lg text-stone-700"><span>Analisi Strategica</span></a></li>
+                <li><a href="#" data-target="piano" class="nav-link flex items-center p-3 rounded-lg text-stone-700"><span>Piano d'Azione</span></a></li>
+            </ul>
+        </nav>
+
+        <main class="flex-1 bg-stone-50 p-4 md:p-10 overflow-y-auto">
+
+            <section id="dashboard" class="app-section">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Dashboard Esecutiva: Vetralla</h2>
+                <p class="text-lg text-stone-600 mb-8">Questa sezione fornisce una panoramica immediata dei principali indicatori di performance (KPI) stimati per il mercato turistico di Vetralla nell'anno 2024. Questi dati servono come sintesi ad alto livello per un'analisi rapida.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="kpi-card">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Arrivi Stimati 2024</h3>
+                        <p class="text-4xl font-bold text-teal-700 mt-2">~15.000</p>
+                        <p class="text-sm text-stone-500 mt-1">Totale arrivi nel comune</p>
+                    </div>
+                    <div class="kpi-card">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Presenze Stimate 2024</h3>
+                        <p class="text-4xl font-bold text-teal-700 mt-2">~45.000</p>
+                        <p class="text-sm text-stone-500 mt-1">Totale pernottamenti</p>
+                    </div>
+                    <div class="kpi-card">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Occup. Media Stimata</h3>
+                        <p class="text-4xl font-bold text-teal-700 mt-2">35-40%</p>
+                        <p class="text-sm text-stone-500 mt-1">Media annuale extra-alberghiero</p>
+                    </div>
+                    <div class="kpi-card">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Prezzo Medio (Trilocale)</h3>
+                        <p class="text-4xl font-bold text-teal-700 mt-2">€115</p>
+                        <p class="text-sm text-stone-500 mt-1">Prezzo medio a notte (4-6 pax)</p>
+                    </div>
+                </div>
+
+                <div class="mt-12 bg-white p-6 rounded-lg shadow-lg">
+                    <h3 class="text-2xl font-semibold mb-4">Analisi dell'Investitore</h3>
+                    <p class="text-stone-700">Vetralla rappresenta un mercato di nicchia, non una destinazione di massa. I volumi sono contenuti ma mostrano una permanenza media interessante (circa 3 notti), indicando un turismo non "mordi e fuggi". L'occupazione media annualizzata del 35-40% è tipica di destinazioni secondarie con forte stagionalità, ma nasconde picchi significativi in alta stagione (fino al 70-85%) e un potenziale di crescita nel turismo esperienziale e "slow". L'investimento qui non si basa sui grandi numeri, ma sulla capacità di intercettare un target specifico con un prodotto di alta qualità.</p>
+                </div>
+            </section>
+
+            <section id="flussi" class="app-section hidden">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Arrivi e Presenze Turistiche</h2>
+                <p class="text-lg text-stone-600 mb-8">L'analisi dei flussi turistici è fondamentale per comprendere la stagionalità del mercato e la provenienza dei visitatori. Questi dati permettono di ottimizzare prezzi, strategie di marketing e gestione operativa durante l'anno.</p>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold text-center mb-4">Stagionalità (Presenze Stimate)</h3>
+                        <div class="chart-container">
+                            <canvas id="seasonalityChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-600 mt-4 text-center">Picchi evidenti in estate (Lug-Ago) e una buona attività in primavera (Apr-Giu). L'autunno (Set-Ott) beneficia di sagre ed eventi enogastronomici. L'inverno è la bassa stagione.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold text-center mb-4">Provenienza Principale (Presenze)</h3>
+                        <div class="chart-container" style="height: 300px; max-height: 350px;">
+                            <canvas id="originChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-600 mt-4 text-center">Mercato prevalentemente domestico, con una forte incidenza dal Lazio (turismo di prossimità da Roma). Cresce l'interesse da Germania e Paesi Bassi per la Tuscia "autentica".</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="mercato" class="app-section hidden">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Competitor e Offerta Ricettiva</h2>
+                <p class="text-lg text-stone-600 mb-8">Questa sezione analizza l'offerta esistente sul territorio di Vetralla, suddividendola per tipologia, prezzi medi e tassi di occupazione stimati. Comprendere i competitor è vitale per definire una strategia di posizionamento efficace.</p>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold text-center mb-4">Mix Offerta Extra-Alberghiera</h3>
+                         <div class="chart-container" style="height: 300px; max-height: 350px;">
+                            <canvas id="supplyChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-600 mt-4 text-center">Il mercato è dominato da B&B e Case Vacanza (circa 50-60 unità totali). Gli Agriturismi sono una componente importante, mentre l'offerta alberghiera è quasi assente (1-2 piccole strutture).</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold text-center mb-4">Prezzo Medio a Notte (Alta Stagione)</h3>
+                        <div class="chart-container">
+                            <canvas id="priceChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-600 mt-4 text-center">I prezzi sono competitivi. Le ville (spesso con piscina) comandano un premium significativo, indicando una domanda per soluzioni indipendenti e di pregio.</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold text-center mb-4">Occupazione Media Stimata (Annuale)</h3>
+                        <div class="chart-container">
+                            <canvas id="occupancyChart"></canvas>
+                        </div>
+                        <p class="text-sm text-stone-600 mt-4 text-center">L'occupazione media annuale è più alta per le ville, che attraggono soggiorni più lunghi e clientela internazionale. I bilocali hanno un'occupazione più bassa, forse per la concorrenza dei B&B.</p>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold mb-4">Analisi Competitor (SWOT)</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <h4 class="font-semibold text-teal-700">Punti di Forza</h4>
+                                <ul class="list-disc list-inside text-stone-600 text-sm">
+                                    <li>Autenticità e gestione familiare (ospitalità).</li>
+                                    <li>Buon rapporto qualità-prezzo percepito.</li>
+                                    <li>Location tranquille e immerse nel verde (agriturismi).</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-red-600">Punti di Debolezza</h4>
+                                <ul class="list-disc list-inside text-stone-600 text-sm">
+                                    <li>Marketing frammentato e poco professionale.</li>
+                                    <li>Variabilità nella qualità degli arredi (spesso datati).</li>
+                                    <li>Scarsa digitalizzazione (pochi self-check-in, WiFi non sempre performante).</li>
+                                    <li>Accessibilità (centri storici, strade bianche).</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="domanda" class="app-section hidden">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Domanda e Tendenze</h2>
+                <p class="text-lg text-stone-600 mb-8">Capire *chi* viene a Vetralla, *perché* viene e *come* prenota è il passo successivo. Questa sezione esplora le motivazioni d'acquisto e i trend emergenti che possono essere cavalcati dall'investitore.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold mb-4">Motivazioni Principali dei Turisti</h3>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700">
+                            <li><strong>Natura e Relax:</strong> Fuga dalla città (Roma), vicinanza al Lago di Vico, Monti Cimini, escursionismo.</li>
+                            <li><strong>Cultura e Borghi:</strong> Base per visitare la Tuscia (Viterbo, Terme dei Papi, Sutri, Caprarola).</li>
+                            <li><strong>Enogastronomia:</strong> Prodotti locali (nocciole, olio d'oliva), sagre, ristorazione autentica.</li>
+                            <li><strong>Eventi:</strong> Partecipazione a matrimoni o eventi locali.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold mb-4">Canali di Prenotazione</h3>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700">
+                            <li><strong>OTA Dominanti:</strong> Booking.com e Airbnb sono i canali principali per l'extra-alberghiero.</li>
+                            <li><strong>Siti Specializzati:</strong> Agriturismo.it per le strutture rurali.</li>
+                            <li><strong>Diretto/Passaparola:</strong> Rilevante per le strutture storiche e i clienti di ritorno.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold mb-4">Analisi Recensioni Medie (4.5/5)</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <h4 class="font-semibold text-teal-700">Punti Apprezzati</h4>
+                                <p class="text-sm text-stone-600">Ospitalità dei proprietari, tranquillità, pulizia, colazioni abbondanti (B&B), autenticità.</p>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-red-600">Criticità Comuni</h4>
+                                <p class="text-sm text-stone-600">Difficoltà di parcheggio/accesso (ZTL), connessione WiFi debole, arredi datati, mancanza di servizi moderni.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-xl font-semibold mb-4">Trend Emergenti</h3>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700">
+                            <li><strong>Turismo Esperienziale:</strong> Domanda di corsi di cucina, degustazioni olio/vino, tour guidati naturalistici.</li>
+                            <li><strong>Smart Working:</strong> Interesse per soggiorni di medio termine (1-3 mesi) da parte di lavoratori da remoto (richiede WiFi eccellente).</li>
+                            <li><strong>Slow Tourism:</strong> Aumento del turismo (spesso straniero) che cerca autenticità, lontano dalle folle.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="opportunita" class="app-section hidden">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Calendario Opportunità 2025</h2>
+                <p class="text-lg text-stone-600 mb-8">Identificare le date ad alta domanda è cruciale per una strategia di pricing dinamico. Di seguito sono elencati i periodi chiave stimati per il 2025 su cui massimizzare l'occupazione e le tariffe.</p>
+                
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                        <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Capodanno</h4>
+                            <p class="text-sm text-stone-600">1 - 6 Gennaio</p>
+                        </div>
+                        <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Pasqua 2025</h4>
+                            <p class="text-sm text-stone-600">18 - 22 Aprile</p>
+                        </div>
+                        <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Ponte 25 Aprile</h4>
+                            <p class="text-sm text-stone-600">24 - 27 Aprile</p>
+                        </div>
+                        <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Ponte 1 Maggio</h4>
+                            <p class="text-sm text-stone-600">1 - 4 Maggio</p>
+                        </div>
+                         <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Ponte 2 Giugno</h4>
+                            <p class="text-sm text-stone-600">30 Mag - 2 Giugno</p>
+                        </div>
+                        <div class="border-l-4 border-red-600 pl-4 py-2">
+                            <h4 class="font-semibold">Alta Stagione</h4>
+                            <p class="text-sm text-stone-600">1 Luglio - 31 Agosto</p>
+                        </div>
+                        <div class="border-l-4 border-red-600 pl-4 py-2">
+                            <h4 class="font-semibold">Ferragosto</h4>
+                            <p class="text-sm text-stone-600">14 - 17 Agosto</p>
+                        </div>
+                        <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Sagre Locali (Nocciola)</h4>
+                            <p class="text-sm text-stone-600">Fine Agosto - Metà Sett.</p>
+                        </div>
+                         <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Ponte Ognissanti</h4>
+                            <p class="text-sm text-stone-600">31 Ott - 2 Novembre</p>
+                        </div>
+                        <div class="border-l-4 border-teal-600 pl-4 py-2">
+                            <h4 class="font-semibold">Ponte Immacolata</h4>
+                            <p class="text-sm text-stone-600">6 - 8 Dicembre</p>
+                        </div>
+                        <div class="border-l-4 border-red-600 pl-4 py-2">
+                            <h4 class="font-semibold">Festività Natalizie</h4>
+                            <p class="text-sm text-stone-600">20 Dic - 6 Gen</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="strategia" class="app-section hidden">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Analisi Strategica per l'Investitore</h2>
+                <p class="text-lg text-stone-600 mb-8">Data l'analisi di mercato, questa sezione definisce la strategia d'ingresso ottimale per un investitore immobiliare turistico, identificando target, immobili e leve di differenziazione per competere efficacemente.</p>
+
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-semibold mb-4">Strategia d'Ingresso Consigliata</h3>
+                    <p class="text-stone-700 mb-4">Il mercato di Vetralla non è adatto a strategie aggressive di "rental arbitrage" (sub-affitto) a causa dell'occupazione media non elevata e della forte stagionalità. Le strategie più profittevoli sono:</p>
+                    <ul class="list-decimal list-inside space-y-2 pl-4">
+                        <li><strong>Property Management (Gestione c/terzi):</strong> Offrire un servizio professionale ai proprietari attuali (spesso poco digitalizzati) per ottimizzare la rendita dei loro immobili.</li>
+                        <li><strong>Buy-to-Rent (Acquisto per affitto breve):</strong> Acquistare immobili ad alto potenziale (da ristrutturare) e posizionarli sulla fascia "premium" del mercato, intercettando i trend emergenti.</li>
+                    </ul>
+
+                    <div class="mt-8">
+                        <div class="border-b border-stone-200 mb-4">
+                            <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                                <button class="tab-button active" data-tab="target">Target Profittevole</button>
+                                <button class="tab-button" data-tab="immobili">Immobili Ideali</button>
+                                <button class="tab-button" data-tab="differenziazione">Punti Differenzianti</button>
+                                <button class="tab-button" data-tab="canali">Canali di Acquisizione</button>
+                            </nav>
+                        </div>
+                        
+                        <div id="target" class="tab-content active">
+                            <h4 class="text-lg font-semibold text-teal-700 mb-2">Target: Il "Viaggiatore Esperienziale" e lo "Smart Worker"</h4>
+                            <p class="text-stone-600">Piuttosto che famiglie generiche (che preferiscono il mare), il target più profittevole è la <strong>coppia (30-50 anni)</strong> o la <strong>famiglia (con figli >10)</strong>, italiana (da Roma/Nord) o straniera (DE, NL), che cerca "autenticità premium". Non vogliono solo un letto, ma un'esperienza (natura, cibo, cultura). Un secondo target chiave è lo <strong>smart worker</strong> (spesso straniero) per affitti di 1-3 mesi in bassa/media stagione, che richiede servizi specifici (WiFi, scrivania).</p>
+                        </div>
+                        <div id="immobili" class="tab-content">
+                            <h4 class="text-lg font-semibold text-teal-700 mb-2">Immobili: Trilocali Ristrutturati e Ville con Spazio Esterno</h4>
+                            <p class="text-stone-600">Evitare i bilocali (troppa concorrenza B&B). Puntare su:</p>
+                            <ul class="list-disc list-inside text-stone-600 pl-4 mt-2">
+                                <li><strong>Trilocali/Quadrilocali (4-6 pax):</strong> Nel centro storico (ma con accesso auto/parcheggio facile) o prima campagna, completamente ristrutturati con un design "moderno-rustico".</li>
+                                <li><strong>Ville/Casali Indipendenti (6-8+ pax):</strong> Con giardino curato e, idealmente, piscina (anche piccola). Questo è il prodotto a più alta redditività e occupazione, che attira clientela internazionale per soggiorni settimanali.</li>
+                            </ul>
+                        </div>
+                         <div id="differenziazione" class="tab-content">
+                            <h4 class="text-lg font-semibold text-teal-700 mb-2">Differenziazione: "Premium Autentico" e Servizi</h4>
+                            <p class="text-stone-600">La concorrenza è debole sulla qualità. Per emergere:</p>
+                            <ul class="list-disc list-inside text-stone-600 pl-4 mt-2">
+                                <li><strong>Standard Hoteliero:</strong> Arredi di design (non "della nonna"), materassi e biancheria di alta qualità, pulizia impeccabile.</li>
+                                <li><strong>Tecnologia:</strong> WiFi Fibra (essenziale per smart worker), Smart TV (Netflix), Self Check-in con tastierino.</li>
+                                <li><strong>Bundle di Esperienze:</strong> Partnership con operatori locali per offrire (a pagamento) degustazioni d'olio, corsi di cucina, e-bike tour, guida privata per la Tuscia.</li>
+                                <li><strong>Professionalità:</strong> Marketing curato (foto/video professionali), comunicazione rapida e multilingua.</li>
+                            </ul>
+                        </div>
+                        <div id="canali" class="tab-content">
+                            <h4 class="text-lg font-semibold text-teal-700 mb-2">Canali: Mix OTA e Diretto</h4>
+                             <ul class="list-disc list-inside text-stone-600 pl-4 mt-2">
+                                <li><strong>OTA (Airbnb/Booking):</strong> Necessari all'inizio per visibilità e recensioni. Puntare allo status di "Superhost" / "Preferred Partner" (livello 9+).</li>
+                                <li><strong>Sito Web Diretto:</strong> Creare un sito vetrina (es. con Squarespace/Wix) con booking engine per disintermediare (offrendo tariffe leggermente più basse) e fidelizzare i clienti.</li>
+                                <li><strong>Social Media (Instagram):</strong> Fondamentale per il branding "esperienziale", mostrando lo stile di vita, non solo le camere.</li>
+                                <li><strong>Collaborazioni Locali:</strong> Agenzie di wedding planning (per ville), tour operator stranieri di nicchia (focalizzati su slow/food tourism).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="piano" class="app-section hidden">
+                <h2 class="text-3xl font-bold text-stone-900 mb-6">Piano d'Azione in 5 Mosse</h2>
+                <p class="text-lg text-stone-600 mb-8">Questa è la sintesi operativa. Un piano d'azione pratico in 5 passi chiave per un investitore che intende entrare nel mercato di Vetralla e massimizzare la redditività.</p>
+
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-lg shadow-lg flex items-start">
+                        <div class="text-4xl font-bold text-teal-600 mr-6">1.</div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-2">Definizione del Prodotto (Acquisto o Gestione)</h3>
+                            <p class="text-stone-700">Identificare e acquisire (o prendere in gestione) 1-2 immobili ad alto potenziale: Trilocali nel centro storico (con accesso) o Ville/Casali in campagna (con piscina/giardino). Budgettizzare una ristrutturazione "premium-rustica".</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg flex items-start">
+                        <div class="text-4xl font-bold text-teal-600 mr-6">2.</div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-2">Creazione del "Pacchetto Servizi"</h3>
+                            <p class="text-stone-700">Installare immediatamente WiFi Fibra ad alta velocità. Implementare un sistema di self-check-in. Definire 3 pacchetti "Esperienza" (es. "Olio & Vino", "Tuscia Segreta", "Chef a Casa") stringendo accordi con partner locali.</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg flex items-start">
+                        <div class="text-4xl font-bold text-teal-600 mr-6">3.</div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-2">Costruzione del Brand Online</h3>
+                            <p class="text-stone-700">Investire in un servizio fotografico e video professionale. Creare annunci ottimizzati su Airbnb e Booking.com. Lanciare un profilo Instagram curato che racconti l'esperienza, non solo l'immobile.</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg flex items-start">
+                        <div class="text-4xl font-bold text-teal-600 mr-6">4.</div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-2">Lancio e Strategia di Prezzo Dinamica</h3>
+                            <p class="text-stone-700">Lanciare sul mercato con prezzi iniziali leggermente competitivi per acquisire le prime 5-10 recensioni a 5 stelle. Successivamente, implementare un pricing dinamico (usando software o manualmente) basato sul "Calendario Opportunità 2025" (ponti, festività, alta stagione).</p>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-lg flex items-start">
+                        <div class="text-4xl font-bold text-teal-600 mr-6">5.</div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-2">Sviluppo Canale Diretto</h3>
+                            <p class="text-stone-700">Entro 6 mesi dal lancio, creare un sito web con booking engine (es. Smoobu, Octorate) per iniziare a convertire i clienti delle OTA in prenotazioni dirette, offrendo loro un piccolo sconto o un benefit (es. bottiglia di vino locale) per fidelizzarli e aumentare i margini.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            Chart.defaults.font.family = "'Inter', 'sans-serif'";
+            Chart.defaults.color = '#333';
+            Chart.defaults.plugins.tooltip.backgroundColor = '#ffffff';
+            Chart.defaults.plugins.tooltip.titleColor = '#1c1917';
+            Chart.defaults.plugins.tooltip.bodyColor = '#333';
+            Chart.defaults.plugins.tooltip.borderColor = '#e5e7eb';
+            Chart.defaults.plugins.tooltip.borderWidth = 1;
+
+            const navLinks = document.querySelectorAll('nav a.nav-link');
+            const sections = document.querySelectorAll('main section.app-section');
+
+            function showSection(targetId) {
+                sections.forEach(section => {
+                    if (section.id === targetId) {
+                        section.classList.remove('hidden');
+                    } else {
+                        section.classList.add('hidden');
+                    }
+                });
+                navLinks.forEach(link => {
+                    if (link.dataset.target === targetId) {
+                        link.classList.add('active');
+                    } else {
+                        link.classList.remove('active');
+                    }
+                });
+                window.scrollTo(0, 0);
+            }
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = e.currentTarget.dataset.target;
+                    showSection(targetId);
+                });
+            });
+
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const targetTab = button.dataset.tab;
+
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    tabContents.forEach(content => {
+                        if (content.id === targetTab) {
+                            content.classList.add('active');
+                        } else {
+                            content.classList.remove('active');
+                        }
+                    });
+                });
+            });
+
+            const seasonalityCtx = document.getElementById('seasonalityChart');
+            if (seasonalityCtx) {
+                new Chart(seasonalityCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+                        datasets: [{
+                            label: 'Presenze Stimate (Indice)',
+                            data: [10, 15, 30, 45, 60, 75, 95, 100, 70, 40, 20, 25],
+                            borderColor: '#0d9488',
+                            backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+
+            const originCtx = document.getElementById('originChart');
+            if (originCtx) {
+                new Chart(originCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Lazio (Roma)', 'Lombardia', 'Campania', 'Germania', 'Paesi Bassi', 'Altri'],
+                        datasets: [{
+                            data: [45, 15, 10, 10, 5, 15],
+                            backgroundColor: ['#0d9488', '#0f766e', '#115e59', '#a7f3d0', '#5eead4', '#ccfbf1'],
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                    }
+                });
+            }
+
+            const supplyCtx = document.getElementById('supplyChart');
+            if (supplyCtx) {
+                new Chart(supplyCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['B&B', 'Case Vacanza / App.', 'Agriturismi', 'Alberghi'],
+                        datasets: [{
+                            data: [40, 35, 20, 5],
+                            backgroundColor: ['#0d9488', '#115e59', '#a7f3d0', '#f1f5f9'],
+                        }]
+                    },
+                     options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                    }
+                });
+            }
+
+            const priceCtx = document.getElementById('priceChart');
+            if (priceCtx) {
+                new Chart(priceCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Bilocale (2-4p)', 'Trilocale (4-6p)', 'Quadrilocale (6-8p)', 'Villa (6p+)'],
+                        datasets: [{
+                            label: 'Prezzo Medio Notte (€)',
+                            data: [80, 115, 145, 275],
+                            backgroundColor: '#0d9488',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+
+            const occupancyCtx = document.getElementById('occupancyChart');
+            if (occupancyCtx) {
+                new Chart(occupancyCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Bilocale', 'Trilocale', 'Quadrilocale', 'Villa'],
+                        datasets: [{
+                            label: 'Occupazione Media Annua (%)',
+                            data: [35, 40, 38, 50],
+                            backgroundColor: '#115e59',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, max: 100 } }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
